@@ -46,7 +46,7 @@ public sealed class UserFilesController : ControllerBase
         var items = await _db.UserFiles
             .AsNoTracking()
             .Where(x => !x.IsDeleted)
-            .Include(x => x.Category)
+            .Include(x => x.OwnerUser)
             .OrderByDescending(x => x.UploadedAt)
             .Select(x => new UserFileItemDto
             {
@@ -55,7 +55,8 @@ public sealed class UserFilesController : ControllerBase
                 FileType = x.FileType,
                 SizeBytes = x.SizeBytes,
                 UploadedAt = x.UploadedAt,
-                CategoryName = x.Category.Name
+                OwnerUserId = x.OwnerUserId,
+                OwnerUserName = x.OwnerUser.UserName
             })
             .ToListAsync(ct);
 
@@ -66,27 +67,27 @@ public sealed class UserFilesController : ControllerBase
     [RequestSizeLimit(MaxFileBytes + 200_000)]
     public async Task<ActionResult<UserFileItemDto>> Upload([FromForm] UploadUserFileForm form, CancellationToken ct)
     {
-        if (!ModelState.IsValid)
+        if(!ModelState.IsValid)
             return ValidationProblem(ModelState);
 
-        if (form.File is null)
+        if(form.File is null)
             return BadRequest(new { message = "File is missing." });
 
-        if (!TryGetCurrentUserId(out var userId))
+        if(!TryGetCurrentUserId(out var userId))
             return Unauthorized(new { message = "User id not found in token." });
 
         var file = form.File;
 
-        if (file.Length <= 0)
+        if(file.Length <= 0)
             return BadRequest(new { message = "Empty file." });
 
-        if (file.Length > MaxFileBytes)
+        if(file.Length > MaxFileBytes)
             return BadRequest(new { message = "File is too large. Max 10 MB." });
 
         var originalFileName = Path.GetFileName(file.FileName);
         var ext = Path.GetExtension(originalFileName);
 
-        if (string.IsNullOrWhiteSpace(ext) || !AllowedExtensions.Contains(ext))
+        if(string.IsNullOrWhiteSpace(ext) || !AllowedExtensions.Contains(ext))
             return BadRequest(new { message = "Unsupported file type." });
 
         var storageFolder = _filePath;
@@ -95,7 +96,7 @@ public sealed class UserFilesController : ControllerBase
         var storedFileName = $"{Guid.NewGuid():N}{ext}";
         var absolutePath = Path.Combine(storageFolder!, storedFileName);
 
-        await using (var fs = System.IO.File.Create(absolutePath))
+        await using(var fs = System.IO.File.Create(absolutePath))
         {
             await file.CopyToAsync(fs, ct);
         }
@@ -109,7 +110,7 @@ public sealed class UserFilesController : ControllerBase
                 : file.ContentType,
             SizeBytes = checked((int)file.Length),
             UploadedAt = DateTime.UtcNow,
-            Category = Category,
+            OwnerUserId = userId,
             IsDeleted = false
         };
 
@@ -128,7 +129,8 @@ public sealed class UserFilesController : ControllerBase
             FileType = entity.FileType,
             SizeBytes = entity.SizeBytes,
             UploadedAt = entity.UploadedAt,
-            CategoryName = entity.Category.Name
+            OwnerUserId = entity.OwnerUserId,
+            OwnerUserName = ownerName
         });
     }
 
@@ -139,12 +141,12 @@ public sealed class UserFilesController : ControllerBase
             .AsNoTracking()
             .FirstOrDefaultAsync(x => x.Id == id && !x.IsDeleted, ct);
 
-        if (entity is null)
+        if(entity is null)
             return NotFound(new { message = "File not found." });
 
         var absolutePath = Path.Combine(_filePath!, entity.StoredPath);
 
-        if (!System.IO.File.Exists(absolutePath))
+        if(!System.IO.File.Exists(absolutePath))
             return NotFound(new { message = "Stored file not found on disk." });
 
         var stream = System.IO.File.OpenRead(absolutePath);
@@ -162,20 +164,20 @@ public sealed class UserFilesController : ControllerBase
 
         return int.TryParse(raw, out userId);
     }
-   
+
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete(int id, CancellationToken ct)
     {
         var entity = await _db.UserFiles
-            .FirstOrDefaultAsync(x => x.Id == id && !x.IsDeleted, ct);0
-        if (entity is null)
+            .FirstOrDefaultAsync(x => x.Id == id && !x.IsDeleted, ct);
+        if(entity is null)
             return NotFound(new { message = "File not found." });
-        if (!TryGetCurrentUserId(out var userId))
+        if(!TryGetCurrentUserId(out var userId))
             return Unauthorized(new { message = "User id not found in token." });
 
         var isAdmin = User.IsInRole("Admin");
 
-        if (!isAdmin)
+        if(!isAdmin && entity.OwnerUserId != userId)
             return Forbid();
 
         entity.IsDeleted = true;

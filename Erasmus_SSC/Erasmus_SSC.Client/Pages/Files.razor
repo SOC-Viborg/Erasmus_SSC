@@ -35,7 +35,7 @@
 
                         <button class="btn-primary"
                                 @onclick="UploadAsync"
-                                disabled="@(_selectedFile is null || _busy)">
+                                disabled="@(_selectedFile is null || _selectedCategory is null || _busy)">
                             Upload
                         </button>
                     </div>
@@ -115,7 +115,9 @@
 
 @code {
     private List<UserFileItemDto> _files = new();
+    private List<CategoriesDto> _categories = new();
     private IBrowserFile? _selectedFile;
+    private CategoriesDto? _selectedCategory;
     private string? _selectedFileName;
     private string? _error;
     private bool _loading = true;
