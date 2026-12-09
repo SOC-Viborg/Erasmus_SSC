@@ -41,9 +41,9 @@ namespace Erasmus_SSC.Data
 
 
             modelBuilder.Entity<UserFile>()
-                .HasOne(f => f.Category)
+                .HasOne(f => f.OwnerUser)
                 .WithMany(u => u.UserFiles)
-                .HasForeignKey(f => f.Category);
+                .HasForeignKey(f => f.OwnerUserId);
 
             modelBuilder.Entity<Report>()
                 .HasOne(r => r.Language)

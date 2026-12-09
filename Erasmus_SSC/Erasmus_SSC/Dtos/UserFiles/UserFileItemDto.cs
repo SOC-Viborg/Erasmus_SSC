@@ -1,6 +1,4 @@
-﻿using Erasmus_SSC.Models;
-
-namespace Erasmus_SSC.Dtos.UserFiles;
+﻿namespace Erasmus_SSC.Dtos.UserFiles;
 
 public sealed class UserFileItemDto
 {
@@ -9,5 +7,6 @@ public sealed class UserFileItemDto
     public string FileType { get; set; } = "application/octet-stream";
     public int SizeBytes { get; set; }
     public DateTime UploadedAt { get; set; }
-    public string CategoryName { get; set; } = string.Empty;
+    public int OwnerUserId { get; set; }
+    public string OwnerUserName { get; set; } = string.Empty;
 }
