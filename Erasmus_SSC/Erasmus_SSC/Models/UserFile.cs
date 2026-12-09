@@ -8,9 +8,7 @@
         public string FileType { get; set; } = default!;
         public int SizeBytes { get; set; }
         public DateTime UploadedAt { get; set; }
-
-        public int OwnerUserId { get; set; }
-        public User OwnerUser { get; set; } = default!;
+        public Categories Category { get; set; } = new();
 
         public bool IsDeleted { get; set; }
     }

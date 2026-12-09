@@ -46,7 +46,7 @@ public sealed class UserFilesController : ControllerBase
         var items = await _db.UserFiles
             .AsNoTracking()
             .Where(x => !x.IsDeleted)
-            .Include(x => x.OwnerUser)
+            .Include(x => x.Category)
             .OrderByDescending(x => x.UploadedAt)
             .Select(x => new UserFileItemDto
             {
@@ -55,8 +55,7 @@ public sealed class UserFilesController : ControllerBase
                 FileType = x.FileType,
                 SizeBytes = x.SizeBytes,
                 UploadedAt = x.UploadedAt,
-                OwnerUserId = x.OwnerUserId,
-                OwnerUserName = x.OwnerUser.UserName
+                CategoryName = x.Category.Name
             })
             .ToListAsync(ct);
 
@@ -110,7 +109,7 @@ public sealed class UserFilesController : ControllerBase
                 : file.ContentType,
             SizeBytes = checked((int)file.Length),
             UploadedAt = DateTime.UtcNow,
-            OwnerUserId = userId,
+            Category = Category,
             IsDeleted = false
         };
 
@@ -129,8 +128,7 @@ public sealed class UserFilesController : ControllerBase
             FileType = entity.FileType,
             SizeBytes = entity.SizeBytes,
             UploadedAt = entity.UploadedAt,
-            OwnerUserId = entity.OwnerUserId,
-            OwnerUserName = ownerName
+            CategoryName = entity.Category.Name
         });
     }
 
@@ -169,7 +167,7 @@ public sealed class UserFilesController : ControllerBase
     public async Task<IActionResult> Delete(int id, CancellationToken ct)
     {
         var entity = await _db.UserFiles
-            .FirstOrDefaultAsync(x => x.Id == id && !x.IsDeleted, ct);
+            .FirstOrDefaultAsync(x => x.Id == id && !x.IsDeleted, ct);0
         if (entity is null)
             return NotFound(new { message = "File not found." });
         if (!TryGetCurrentUserId(out var userId))
@@ -177,7 +175,7 @@ public sealed class UserFilesController : ControllerBase
 
         var isAdmin = User.IsInRole("Admin");
 
-        if (!isAdmin && entity.OwnerUserId != userId)
+        if (!isAdmin)
             return Forbid();
 
         entity.IsDeleted = true;
